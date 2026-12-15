@@ -29,7 +29,7 @@ export function PipelineTracker({ steps }: PipelineTrackerProps) {
   const t = useTranslations()
 
   const getStatus = (step: AgentStep): AgentStatus | undefined => {
-    return steps.find(s => s.step === step)
+    return steps.findLast(s => s.step === step)
   }
 
   return (
@@ -41,6 +41,11 @@ export function PipelineTracker({ steps }: PipelineTrackerProps) {
         {ALL_STEPS.map(step => {
           const status = getStatus(step)
           const state = status?.status || 'pending'
+          const industryKey = `industry_${status?.industry}`
+          const industry = status?.industry && t.has(industryKey) ? t(industryKey) : status?.industry
+          const message = status?.messageKey
+            ? t(status.messageKey, { count: status.count ?? 0 })
+            : status?.message
 
           return (
             <li key={step} className="flex items-center gap-3">
@@ -73,12 +78,12 @@ export function PipelineTracker({ steps }: PipelineTrackerProps) {
                     {t(`step_${step.replace('-', '_')}`)}
                   </span>
                   <span className="sr-only">
-                    — {state === 'running' ? 'in progress' : state === 'done' ? 'done' : state === 'error' ? 'error' : 'pending'}
+                    {t(`status_${state}`)}
                   </span>
                 </div>
-                {status?.message && (
+                {message && (
                   <p className="text-xs text-(--text-secondary) mt-0.5 truncate">
-                    {status.message}
+                    {message}{industry && ` / ${industry}`}
                   </p>
                 )}
               </div>

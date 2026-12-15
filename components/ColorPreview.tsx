@@ -1,10 +1,10 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import type { ColorPalette } from '@/lib/agents/types'
+import type { PreviewPalette } from '@/lib/agents/types'
 
 interface ColorPreviewProps {
-  palette: ColorPalette
+  palette: PreviewPalette
 }
 
 export function ColorPreview({ palette }: ColorPreviewProps) {
@@ -40,7 +40,7 @@ export function ColorPreview({ palette }: ColorPreviewProps) {
           { label: t('color_header_bg'), color: palette.headerBackground },
           { label: t('color_header_fg'), color: palette.headerForeground },
           { label: t('color_selection'), color: palette.selectionColor },
-        ].map(({ label, color }) => (
+        ].filter(({ color }) => color !== undefined).map(({ label, color }) => (
           <div key={label} className="flex items-center gap-2.5 rounded-xl p-2 -m-2 hover:bg-white/[0.03] transition-colors">
             <div
               className="w-7 h-7 rounded-lg shrink-0 border border-white/10"
@@ -57,7 +57,9 @@ export function ColorPreview({ palette }: ColorPreviewProps) {
       {/* Accessibility */}
       {palette.contrastRatios.length > 0 && (
         <div className="mt-5 pt-5 border-t border-(--border)">
-          <p className="text-xs text-(--text-secondary) mb-2.5 font-medium uppercase tracking-wide">{t('accessibility')}</p>
+          <p className="text-xs text-(--text-secondary) mb-2.5 font-medium uppercase tracking-wide">
+            {t('accessibility')} / {palette.contrastBackground ?? palette.background}
+          </p>
           <div className="flex flex-wrap gap-1.5">
             {palette.contrastRatios.map((cr, i) => (
               <span
@@ -68,7 +70,7 @@ export function ColorPreview({ palette }: ColorPreviewProps) {
                     : 'bg-red-500/10 text-red-400 border-red-500/20'
                 }`}
               >
-                {cr.color} {cr.ratio.toFixed(1)}:1
+                {cr.color} {!cr.passesAA && cr.ratio.toFixed(1) === '3.0' ? '< 3' : cr.ratio.toFixed(1)}:1
               </span>
             ))}
           </div>

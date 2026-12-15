@@ -7,7 +7,7 @@ const systemPrompt = `You are a Power BI theme expert. Assemble a complete Power
 Required top-level fields:
 - name, dataColors, background, foreground, tableAccent
 - maximum, center, minimum (gradient extremes for conditional formatting / color scales)
-- header, headerForeground, hyperlink, selection
+- hyperlink
 - good, neutral, bad (flat hex colors for KPI / conditional formatting semantics — use a green-leaning, amber/gray-leaning, and red-leaning hue respectively, adapted to stay legible against background)
 - textClasses with callout, title, header, label — each an object with fontSize, fontFace, color
 
@@ -15,7 +15,8 @@ visualStyles must follow Power BI's formatting cascade and include at minimum a 
 - visualStyles["*"]["*"] sets container chrome defaults applied to every visual: title (show, fontSize, fontColor from textClasses.header), border (show: false), dropShadow (show: false), background (transparent or theme background), padding.
 - visualStyles["textbox"]["*"] and visualStyles["image"]["*"] should suppress title, border and background, since those visual types render their own content edge-to-edge.
 - visualStyles["card"]["*"] should style the callout number using textClasses.callout and the category label using textClasses.label.
-- visualStyles["slicer"]["*"] should apply header text from textClasses.header and use tableAccent for the selected-item accent.
+- visualStyles["slicer"]["*"] uses header[0].background and header[0].fontColor for headerBackground and headerForeground, and selectionIcon[0].color for selectionColor. Use solid fills. Keep these colors only in visualStyles.
+- Slicer item text must reach at least 4.5:1 contrast against the actual item background.
 
 Return ONLY valid JSON matching the PowerBITheme structure. No markdown, no explanation, no trailing commentary.`
 

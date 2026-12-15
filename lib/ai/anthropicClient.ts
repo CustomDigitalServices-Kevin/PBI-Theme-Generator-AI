@@ -11,6 +11,7 @@
  * involved in this request path.
  */
 import Anthropic from '@anthropic-ai/sdk'
+import { imageMimeType } from '../image'
 import type { AIExecutor, CompleteParams } from './types'
 
 export function createAnthropicExecutor(apiKey: string, model: string): AIExecutor {
@@ -20,7 +21,7 @@ export function createAnthropicExecutor(apiKey: string, model: string): AIExecut
     async complete(params: CompleteParams): Promise<string> {
       const userContent: Anthropic.Messages.ContentBlockParam[] = params.imageBase64
         ? [
-            { type: 'image', source: { type: 'base64', media_type: 'image/png', data: params.imageBase64 } },
+            { type: 'image', source: { type: 'base64', media_type: imageMimeType(params.imageBase64), data: params.imageBase64 } },
             { type: 'text', text: params.userText },
           ]
         : [{ type: 'text', text: params.userText }]
@@ -33,7 +34,7 @@ export function createAnthropicExecutor(apiKey: string, model: string): AIExecut
       })
 
       const block = response.content[0]
-      if (block.type !== 'text' || !block.text) throw new Error('Anthropic returned an empty response')
+      if (block?.type !== 'text' || !block.text) throw new SyntaxError('Anthropic returned an empty response')
       return block.text
     },
   }

@@ -1,6 +1,8 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import Image from 'next/image'
+import { imageDataUrl } from '@/lib/image'
 
 interface InputZoneProps {
   input: string
@@ -9,6 +11,8 @@ interface InputZoneProps {
   onTypeChange: (type: 'text' | 'image') => void
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   imageBase64?: string
+  imageName: string
+  local: boolean
 }
 
 const FOCUS_RING =
@@ -21,6 +25,8 @@ export function InputZone({
   onTypeChange,
   onImageUpload,
   imageBase64,
+  imageName,
+  local,
 }: InputZoneProps) {
   const t = useTranslations()
 
@@ -75,13 +81,15 @@ export function InputZone({
           <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-(--border) rounded-2xl cursor-pointer hover:border-brand-500/50 hover:bg-white/[0.02] transition-colors">
             {imageBase64 ? (
               <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- client-side base64 preview of a user-picked file, not an optimizable static/remote asset */}
-                <img
-                  src={`data:image/png;base64,${imageBase64}`}
-                  alt="Uploaded"
+                <Image
+                  src={imageDataUrl(imageBase64)}
+                  unoptimized
+                  width={80}
+                  height={80}
+                  alt={t('input_image')}
                   className="h-20 w-20 object-contain rounded-lg"
                 />
-                <span className="text-sm text-brand-300">{input}</span>
+                <span className="text-sm text-brand-300">{imageName}</span>
               </div>
             ) : (
               <div className="text-center px-4">
@@ -99,7 +107,7 @@ export function InputZone({
           <textarea
             value={input}
             onChange={(e) => onInputChange(e.target.value)}
-            placeholder={t('image_context_placeholder')}
+            placeholder={t(local ? 'image_style_placeholder' : 'image_context_placeholder')}
             rows={2}
             className={`w-full bg-black/20 border border-(--border) rounded-2xl px-4 py-3.5 text-sm text-(--text-primary) placeholder:text-(--text-secondary)/60 focus:border-brand-500/60 resize-none transition-colors ${FOCUS_RING}`}
           />

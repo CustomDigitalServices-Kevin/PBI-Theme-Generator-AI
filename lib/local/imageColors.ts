@@ -8,6 +8,7 @@
  */
 import { rgbToHex, hexToHsl, type RGB } from './color'
 import type { BrandAnalysis } from '../agents/types'
+import { imageDataUrl } from '../image'
 
 const NEAR_WHITE_THRESHOLD = 245
 const CHANNEL_BUCKETS = 4 // 4 levels per channel = 64 total buckets
@@ -19,10 +20,10 @@ function bucketIndex(value: number): number {
 /**
  * Extracts up to `colorCount` dominant colors from an RGBA pixel buffer
  * (as produced by CanvasRenderingContext2D.getImageData().data) via
- * histogram bucketing. Transparent and near-white pixels are excluded so
+ * histogram bucketing. Transparent and near-white pixels are excluded by default so
  * a logo's white/transparent background doesn't dominate the result.
  */
-export function extractDominantColors(pixels: Uint8ClampedArray, colorCount: number): string[] {
+export function extractDominantColors(pixels: Uint8ClampedArray, colorCount: number, ignoreNearWhite = true): string[] {
   const buckets = new Map<number, { r: number; g: number; b: number; count: number }>()
 
   for (let i = 0; i < pixels.length; i += 4) {
@@ -32,7 +33,7 @@ export function extractDominantColors(pixels: Uint8ClampedArray, colorCount: num
     const alpha = pixels[i + 3]
 
     if (alpha < 16) continue // fully/mostly transparent
-    if (r > NEAR_WHITE_THRESHOLD && g > NEAR_WHITE_THRESHOLD && b > NEAR_WHITE_THRESHOLD) continue // near-white background
+    if (ignoreNearWhite && r > NEAR_WHITE_THRESHOLD && g > NEAR_WHITE_THRESHOLD && b > NEAR_WHITE_THRESHOLD) continue
 
     const key = (bucketIndex(r) << 4) | (bucketIndex(g) << 2) | bucketIndex(b)
     const bucket = buckets.get(key)
@@ -61,7 +62,7 @@ export function extractDominantColors(pixels: Uint8ClampedArray, colorCount: num
 }
 
 /**
- * Browser-only: decodes a base64 PNG/JPEG into pixel data via an offscreen
+ * Browser-only: decodes a base64 PNG/JPEG/WebP/GIF into pixel data via an offscreen
  * canvas. Not unit-tested — Canvas 2D is unavailable in the vitest/jsdom
  * environment used for this project's test suite; this thin wrapper is
  * exercised by manual smoke testing in a real browser instead.
@@ -72,7 +73,7 @@ export async function getImageDataFromBase64(base64: string, maxDimension = 200)
     image.onload = () => resolve()
     image.onerror = () => reject(new Error('Failed to decode image'))
   })
-  image.src = `data:image/png;base64,${base64}`
+  image.src = imageDataUrl(base64)
   await loaded
 
   const scale = Math.min(1, maxDimension / Math.max(image.width, image.height))
@@ -95,7 +96,7 @@ export async function getImageDataFromBase64(base64: string, maxDimension = 200)
  * is inferred from the primary color's own saturation/lightness/hue.
  */
 export function deriveBrandFromImageColors(dominantColors: string[]): BrandAnalysis {
-  const primaryColor = dominantColors[0] ?? '#4F46E5'
+  const primaryColor = dominantColors[0]
   const secondaryColor = dominantColors[1] ?? primaryColor
   const accentColor = dominantColors[2] ?? secondaryColor
 

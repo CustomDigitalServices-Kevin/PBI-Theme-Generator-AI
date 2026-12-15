@@ -54,6 +54,13 @@ function buildDataColors(primary: string, secondary: string, accent: string): st
   return colors
 }
 
+export function measureContrasts(dataColors: string[], background: string) {
+  return dataColors.map((color) => {
+    const ratio = contrastRatio(color, background)
+    return { color, ratio: Math.round(ratio * 100) / 100, passesAA: meetsAA(ratio, true) }
+  })
+}
+
 export function buildColorPalette(brand: BrandAnalysis): ColorPalette {
   const dataColors = buildDataColors(brand.primaryColor, brand.secondaryColor, brand.accentColor)
 
@@ -72,12 +79,8 @@ export function buildColorPalette(brand: BrandAnalysis): ColorPalette {
   const headerBackground = hslToHex({ h: primaryHsl.h, s: clamp(primaryHsl.s * 0.3, 0, 20), l: 96 })
   const headerForeground = adjustForContrast(foreground, headerBackground, HEADER_BG_TARGET_RATIO)
 
-  const selectionColor = adjustForContrast(brand.accentColor, BACKGROUND, DATA_COLOR_TARGET_RATIO)
-
-  const contrastRatios = dataColors.map((color) => {
-    const ratio = contrastRatio(color, BACKGROUND)
-    return { color, ratio: Math.round(ratio * 100) / 100, passesAA: meetsAA(ratio, true) }
-  })
+  const selectionCandidate = adjustForContrast(brand.accentColor, BACKGROUND, DATA_COLOR_TARGET_RATIO)
+  const selectionColor = adjustForContrast(selectionCandidate, tableAccent, DATA_COLOR_TARGET_RATIO)
 
   return {
     dataColors,
@@ -88,6 +91,6 @@ export function buildColorPalette(brand: BrandAnalysis): ColorPalette {
     headerBackground,
     headerForeground,
     selectionColor,
-    contrastRatios,
+    contrastRatios: measureContrasts(dataColors, BACKGROUND),
   }
 }
