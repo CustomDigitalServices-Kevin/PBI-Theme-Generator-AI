@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { LanguageSelector } from '@/components/LanguageSelector'
 import { ModeSelector, type GenerationMode } from '@/components/ModeSelector'
@@ -12,8 +12,9 @@ import type { AgentStatus, GenerateRequest, OrchestratorResult } from '@/lib/age
 import type { AIProviderId } from '@/lib/ai/types'
 import { loadCredentials, saveCredentials } from '@/lib/ai/storage'
 import { createExecutorFactory } from '@/lib/ai/createExecutor'
-import { orchestrate } from '@/lib/agents/orchestrator'
+import { orchestrate, ThemeValidationError } from '@/lib/agents/orchestrator'
 import { generateLocalTheme } from '@/lib/local/generateLocalTheme'
+import { prepareImage } from '@/lib/image'
 
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0d]'
@@ -25,6 +26,9 @@ export default function HomePage() {
   const [input, setInput] = useState('')
   const [inputType, setInputType] = useState<'text' | 'image'>('text')
   const [imageBase64, setImageBase64] = useState<string | undefined>()
+  const uploadVersion = useRef(0)
+  const [imageName, setImageName] = useState('')
+  const [imageContext, setImageContext] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [steps, setSteps] = useState<AgentStatus[]>([])
   const [result, setResult] = useState<OrchestratorResult | null>(null)
@@ -35,14 +39,13 @@ export default function HomePage() {
   // sessionStorage (if present) so switching back to AI mode within the
   // same tab session doesn't require retyping a key.
   const [mode, setMode] = useState<GenerationMode>('local')
-  const [provider, setProvider] = useState<AIProviderId>(() => loadCredentials()?.provider ?? 'mistral')
-  const [apiKey, setApiKey] = useState<string>(() => loadCredentials()?.apiKey ?? '')
+  const [credentials, setCredentials] = useState(() => loadCredentials() ?? { provider: 'mistral' as const, apiKey: '' })
+  const { provider, apiKey } = credentials
 
   const handleModeApply = (newMode: GenerationMode, newProvider: AIProviderId, newKey: string) => {
     setMode(newMode)
-    setProvider(newProvider)
-    setApiKey(newKey)
     if (newMode === 'ai' && newKey) {
+      setCredentials({ provider: newProvider, apiKey: newKey })
       saveCredentials(newProvider, newKey)
     }
   }
@@ -61,11 +64,11 @@ export default function HomePage() {
     setSteps([])
 
     try {
-      const request: GenerateRequest = { input, inputType, imageBase64, locale }
+      const request: GenerateRequest = { input: inputType === 'image' ? imageContext : input, inputType, imageBase64, locale }
       const generator =
         mode === 'local'
           ? generateLocalTheme(request, t)
-          : orchestrate(createExecutorFactory({ provider, apiKey }), request)
+          : orchestrate(createExecutorFactory(credentials), request)
 
       for await (const event of generator) {
         if ('type' in event && event.type === 'result') {
@@ -83,7 +86,13 @@ export default function HomePage() {
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unknown error')
+      if (e instanceof ThemeValidationError) {
+        setError([t('theme_invalid'), e.message].join(' ').trim())
+      } else if (mode === 'ai' && e instanceof SyntaxError) {
+        setError(t('ai_response_invalid'))
+      } else {
+        setError(e instanceof Error ? e.message : t('generation_error'))
+      }
     } finally {
       setIsGenerating(false)
     }
@@ -108,11 +117,25 @@ export default function HomePage() {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const version = ++uploadVersion.current
+    setImageBase64(undefined)
+    setError(null)
     const reader = new FileReader()
-    reader.onload = () => {
-      const base64 = (reader.result as string).split(',')[1]
-      setImageBase64(base64)
-      setInput(file.name)
+    const fail = () => {
+      if (uploadVersion.current === version) setError(t('image_error'))
+    }
+    reader.onerror = fail
+    reader.onload = async () => {
+      if (uploadVersion.current !== version) return
+      if (typeof reader.result !== 'string') return fail()
+      try {
+        const base64 = await prepareImage(reader.result)
+        if (uploadVersion.current !== version) return
+        setImageBase64(base64)
+        setImageName(file.name)
+      } catch {
+        fail()
+      }
     }
     reader.readAsDataURL(file)
   }
@@ -157,9 +180,11 @@ export default function HomePage() {
       {/* Input zone */}
       <div className="w-full max-w-2xl mb-8">
         <InputZone
-          input={input}
+          input={inputType === 'image' ? imageContext : input}
+          imageName={imageName}
+          local={mode === 'local'}
           inputType={inputType}
-          onInputChange={setInput}
+          onInputChange={inputType === 'image' ? setImageContext : setInput}
           onTypeChange={setInputType}
           onImageUpload={handleImageUpload}
           imageBase64={imageBase64}
