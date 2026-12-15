@@ -8,16 +8,23 @@ export interface BrandAnalysis {
   description: string
 }
 
-export interface ColorPalette {
+export interface PreviewPalette {
   dataColors: string[]
   background: string
   foreground: string
   tableAccent: string
   hyperlink: string
+  headerBackground?: string
+  headerForeground?: string
+  selectionColor?: string
+  contrastBackground?: string
+  contrastRatios: { color: string; ratio: number; passesAA: boolean }[]
+}
+
+export interface ColorPalette extends PreviewPalette {
   headerBackground: string
   headerForeground: string
   selectionColor: string
-  contrastRatios: { color: string; ratio: number; passesAA: boolean }[]
 }
 
 export interface TypographyConfig {
@@ -31,17 +38,14 @@ export interface TypographyConfig {
 
 export interface PowerBITheme {
   name: string
-  dataColors: string[]
-  background: string
+  dataColors?: string[]
+  background?: string
   foreground: string
   tableAccent: string
   maximum: string
   center: string
   minimum: string
-  header: string
-  headerForeground: string
   hyperlink: string
-  selection: string
   good: string
   neutral: string
   bad: string
@@ -79,11 +83,14 @@ export interface AgentStatus {
   step: AgentStep
   status: 'pending' | 'running' | 'done' | 'error'
   message?: string
+  industry?: string
+  messageKey?: 'progress_colors' | 'progress_valid' | 'progress_fixed' | 'theme_invalid' | 'generation_error' | `tone_${BrandAnalysis['tone']}`
+  count?: number
 }
 
 export interface OrchestratorResult {
   theme: PowerBITheme
-  palette: ColorPalette
+  palette: PreviewPalette
   explanation: ThemeExplanation
 }
 
