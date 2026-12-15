@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import type { AIProviderId } from '@/lib/ai/types'
+import { loadCredentials } from '@/lib/ai/storage'
 
 export type GenerationMode = 'local' | 'ai'
 
@@ -22,12 +23,14 @@ export function ModeSelector({ mode, provider, apiKey, onApply }: ModeSelectorPr
   const [draftMode, setDraftMode] = useState<GenerationMode>(mode)
   const [draftProvider, setDraftProvider] = useState<AIProviderId>(provider)
   const [draftKey, setDraftKey] = useState(apiKey)
+  const [savedKey, setSavedKey] = useState('')
   const ref = useRef<HTMLDivElement>(null)
 
   const openPanel = () => {
     setDraftMode(mode)
     setDraftProvider(provider)
     setDraftKey(apiKey)
+    setSavedKey('')
     setIsOpen(true)
   }
 
@@ -46,11 +49,13 @@ export function ModeSelector({ mode, provider, apiKey, onApply }: ModeSelectorPr
     }
   }, [])
 
-  const canApplyAI = draftMode === 'local' || draftKey.trim().length > 0
+  const selectedKey = draftKey.trim() || savedKey
+  const canApplyAI = draftMode === 'local' || selectedKey.length > 0
 
   const handleApply = () => {
     if (!canApplyAI) return
-    onApply(draftMode, draftProvider, draftKey.trim())
+    if (draftMode === 'local') onApply('local', provider, apiKey)
+    else onApply('ai', draftProvider, selectedKey)
     setIsOpen(false)
   }
 
@@ -108,7 +113,12 @@ export function ModeSelector({ mode, provider, apiKey, onApply }: ModeSelectorPr
                 <select
                   id="ai-provider"
                   value={draftProvider}
-                  onChange={(e) => setDraftProvider(e.target.value as AIProviderId)}
+                  onChange={(e) => {
+                    const next = e.target.value as AIProviderId
+                    setDraftProvider(next)
+                    setDraftKey('')
+                    setSavedKey(loadCredentials(next)?.apiKey ?? '')
+                  }}
                   className={`w-full bg-black/20 border border-(--border) rounded-xl px-3 py-2 text-sm text-(--text-primary) ${FOCUS_RING}`}
                 >
                   <option value="mistral">Mistral (mistral-small-2603)</option>
@@ -126,7 +136,7 @@ export function ModeSelector({ mode, provider, apiKey, onApply }: ModeSelectorPr
                   autoComplete="off"
                   value={draftKey}
                   onChange={(e) => setDraftKey(e.target.value)}
-                  placeholder={draftProvider === 'mistral' ? 'sk-...' : 'sk-ant-...'}
+                  placeholder={savedKey ? '••••••••' : draftProvider === 'mistral' ? 'sk-...' : 'sk-ant-...'}
                   className={`w-full bg-black/20 border border-(--border) rounded-xl px-3 py-2 text-sm text-(--text-primary) placeholder:text-(--text-secondary)/50 ${FOCUS_RING}`}
                 />
               </div>
