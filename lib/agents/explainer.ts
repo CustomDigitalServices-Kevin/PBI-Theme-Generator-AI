@@ -1,5 +1,5 @@
 import type { AIExecutor } from '../ai/types'
-import type { BrandAnalysis, ColorPalette, TypographyConfig, ThemeExplanation } from './types'
+import type { BrandAnalysis, PreviewPalette, TypographyConfig, ThemeExplanation } from './types'
 import { parseJsonResponse } from './utils'
 import { themeExplanationSchema } from './schemas'
 
@@ -15,7 +15,7 @@ function buildSystemPrompt(language: string): string {
 export async function runExplainer(
   executor: AIExecutor,
   brand: BrandAnalysis,
-  palette: ColorPalette,
+  palette: PreviewPalette,
   typography: TypographyConfig,
   locale: string
 ): Promise<ThemeExplanation> {
@@ -28,6 +28,7 @@ export async function runExplainer(
 Brand: ${brand.tone} / ${brand.industry} / ${brand.mood}
 Data colors: ${JSON.stringify(palette.dataColors)}
 Background: ${palette.background}, Foreground: ${palette.foreground}
+Contrast background: ${palette.contrastBackground ?? palette.background}
 Fonts: ${typography.fontFamily} (body), ${typography.headerFontFamily} (headers)
 Accessibility: ${palette.contrastRatios.filter(c => c.passesAA).length}/${palette.contrastRatios.length} colors pass WCAG AA
 
