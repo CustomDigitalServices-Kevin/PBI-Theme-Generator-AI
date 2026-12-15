@@ -22,9 +22,10 @@ export function buildLocalTheme(
   brand: BrandAnalysis,
   palette: ColorPalette,
   typography: TypographyConfig
-): PowerBITheme {
+): Required<PowerBITheme> {
   const primaryHsl = hexToHsl(brand.primaryColor)
   const maximum = adjustForContrast(palette.tableAccent, palette.background, 3.0)
+  const itemText = adjustForContrast(palette.foreground, palette.tableAccent, 4.5)
   const minimum = hslToHex({ h: primaryHsl.h, s: 15, l: 92 })
   const center = hslToHex({ h: primaryHsl.h, s: 30, l: 70 })
 
@@ -39,10 +40,7 @@ export function buildLocalTheme(
     maximum,
     center,
     minimum,
-    header: palette.headerBackground,
-    headerForeground: palette.headerForeground,
     hyperlink: palette.hyperlink,
-    selection: palette.selectionColor,
     good: GOOD,
     neutral: NEUTRAL,
     bad: BAD,
@@ -86,8 +84,13 @@ export function buildLocalTheme(
       },
       slicer: {
         '*': {
-          header: [{ fontSize: typography.headerFontSize, fontColor: { solid: { color: palette.foreground } } }],
-          items: [{ fontColor: { solid: { color: palette.foreground } }, background: { solid: { color: palette.tableAccent } } }],
+          header: [{
+            textSize: typography.headerFontSize,
+            fontColor: { solid: { color: palette.headerForeground } },
+            background: { solid: { color: palette.headerBackground } },
+          }],
+          selectionIcon: [{ color: { solid: { color: palette.selectionColor } } }],
+          items: [{ fontColor: { solid: { color: itemText } }, background: { solid: { color: palette.tableAccent } } }],
         },
       },
     },
