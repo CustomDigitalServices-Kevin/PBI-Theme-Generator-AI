@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildLocalTheme } from '../themeBuilder'
+import { contrastRatio } from '../contrast'
+import { deriveBrandFromImageColors } from '../imageColors'
 import { buildColorPalette } from '../palette'
 import { pickTypographyPreset } from '../typography'
 import type { BrandAnalysis } from '../../agents/types'
@@ -22,13 +24,64 @@ function build() {
 
 const REQUIRED_TOP_LEVEL_KEYS = [
   'name', 'dataColors', 'background', 'foreground', 'tableAccent',
-  'maximum', 'center', 'minimum', 'header', 'headerForeground',
-  'hyperlink', 'selection', 'good', 'neutral', 'bad', 'textClasses', 'visualStyles',
+  'maximum', 'center', 'minimum', 'hyperlink', 'good', 'neutral', 'bad', 'textClasses', 'visualStyles',
 ] as const
+
+// Root properties from Microsoft's reportThemeSchema-2.160.json (additionalProperties: false).
+const ALLOWED_ROOT_KEYS = new Set([
+  '$schema', 'name', 'baseTheme', 'visualStyles', 'dataColors', 'icons', 'textClasses',
+  'foreground', 'firstLevelElements', 'secondLevelElements', 'thirdLevelElements',
+  'fourthLevelElements', 'background', 'secondaryBackground', 'good', 'neutral', 'bad',
+  'maximum', 'center', 'minimum', 'null', 'accent', 'tableAccent', 'foregroundLight',
+  'foregroundDark', 'foregroundNeutralLight', 'foregroundNeutralDark',
+  'foregroundNeutralSecondary', 'foregroundNeutralSecondaryAlt',
+  'foregroundNeutralSecondaryAlt2', 'foregroundNeutralTertiary', 'foregroundNeutralTertiaryAlt',
+  'foregroundSelected', 'foregroundButton', 'backgroundLight', 'backgroundNeutral',
+  'backgroundDark', 'hyperlink', 'visitedHyperlink', 'shapeStroke', 'disabledText', 'mapPushpin',
+])
+
+it('emits only root keys allowed by reportThemeSchema-2.160', () => {
+  expect(Object.keys(build()).filter(key => !ALLOWED_ROOT_KEYS.has(key))).toEqual([])
+})
+
+it('places header and selection colors in the slicer styles', () => {
+  const palette = buildColorPalette(BRAND)
+  expect(build().visualStyles.slicer).toMatchObject({
+    '*': {
+      header: [{
+        background: { solid: { color: palette.headerBackground } },
+        fontColor: { solid: { color: palette.headerForeground } },
+      }],
+      selectionIcon: [{ color: { solid: { color: palette.selectionColor } } }],
+    },
+  })
+})
+
+it('keeps the selection icon distinct from black slicer items', () => {
+  const brand = deriveBrandFromImageColors(['#000000'])
+  const palette = buildColorPalette(brand)
+  const theme = buildLocalTheme(brand, palette, pickTypographyPreset(brand.tone))
+  type Fill = { solid: { color: string } }
+  const slicer = theme.visualStyles.slicer as { '*': { items: { background: Fill }[]; selectionIcon: { color: Fill }[] } }
+  const icon = slicer['*'].selectionIcon[0].color.solid.color
+  expect(icon).toBe(palette.selectionColor)
+  expect(contrastRatio(icon, slicer['*'].items[0].background.solid.color)).toBeGreaterThanOrEqual(3)
+})
+
+it('keeps slicer text at 4.5:1 against the actual item background for a black logo', () => {
+  const brand = deriveBrandFromImageColors(['#000000'])
+  const theme = buildLocalTheme(brand, buildColorPalette(brand), pickTypographyPreset(brand.tone))
+  type Fill = { solid: { color: string } }
+  const slicer = theme.visualStyles.slicer as { '*': { items: { fontColor: Fill; background: Fill }[] } }
+  const item = slicer['*'].items[0]
+  expect(item.background.solid.color).toBe('#000000')
+  expect(contrastRatio(item.fontColor.solid.color, item.background.solid.color)).toBeGreaterThanOrEqual(4.5)
+})
 
 describe('buildLocalTheme — key completeness', () => {
   it('includes every required top-level PowerBITheme key', () => {
     const theme = build()
+    expect(Object.keys(theme).filter(key => !ALLOWED_ROOT_KEYS.has(key))).toEqual([])
     for (const key of REQUIRED_TOP_LEVEL_KEYS) {
       expect(theme).toHaveProperty(key)
       expect((theme as unknown as Record<string, unknown>)[key]).not.toBeUndefined()
