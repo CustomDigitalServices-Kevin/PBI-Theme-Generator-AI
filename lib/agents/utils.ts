@@ -17,7 +17,7 @@ export function parseJsonResponse<T>(raw: string): T {
   } catch {
     // Find the outermost JSON object by matching braces
     const start = cleaned.indexOf('{')
-    if (start === -1) throw new Error('No JSON object found in response')
+    if (start === -1) throw new SyntaxError('No JSON object found in response')
 
     let depth = 0
     let end = -1
@@ -29,7 +29,7 @@ export function parseJsonResponse<T>(raw: string): T {
       }
     }
 
-    if (end === -1) throw new Error('Unclosed JSON object in response')
+    if (end === -1) throw new SyntaxError('Unclosed JSON object in response')
     return JSON.parse(cleaned.slice(start, end + 1)) as T
   }
 }
