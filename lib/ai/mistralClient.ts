@@ -13,6 +13,7 @@
  * for why those two don't use a strict schema).
  */
 import { Mistral } from '@mistralai/mistralai'
+import { imageDataUrl } from '../image'
 import type { ContentChunk } from '@mistralai/mistralai/models/components'
 import type { AIExecutor, CompleteParams } from './types'
 
@@ -23,7 +24,7 @@ export function createMistralExecutor(apiKey: string, model: string): AIExecutor
     async complete(params: CompleteParams): Promise<string> {
       const content: ContentChunk[] = []
       if (params.imageBase64) {
-        content.push({ type: 'image_url', imageUrl: `data:image/png;base64,${params.imageBase64}` })
+        content.push({ type: 'image_url', imageUrl: imageDataUrl(params.imageBase64) })
       }
       content.push({ type: 'text', text: params.userText })
 
@@ -48,7 +49,7 @@ export function createMistralExecutor(apiKey: string, model: string): AIExecutor
 
       const message = response.choices?.[0]?.message
       const text = typeof message?.content === 'string' ? message.content : ''
-      if (!text) throw new Error('Mistral returned an empty response')
+      if (!text) throw new SyntaxError('Mistral returned an empty response')
       return text
     },
   }
